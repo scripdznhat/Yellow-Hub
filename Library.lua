@@ -1809,13 +1809,21 @@ function Library:CreateWindow(config)
 		return OriginalApplyUIScale(scale)
 	end
 
+	SaveSystem:RegisterKey("_opt_WindowW")
+	SaveSystem:RegisterKey("_opt_WindowH")
+	F.MinWindowSize = Vector2.new(400, 250)
+	F.WindowSize = Vector2.new(
+		math.clamp(tonumber(SaveSystem:Get("_opt_WindowW", 510)) or 510, 400, 920),
+		math.clamp(tonumber(SaveSystem:Get("_opt_WindowH", 330)) or 330, 250, 680)
+	)
+
 	local Body = Creator("Frame", {
 		BackgroundColor3 = ThemeColor("Body"),
 		BackgroundTransparency = 0.04,
 		BorderSizePixel = 0,
 		AnchorPoint = Vector2.new(0.5, 0.5),
 		Position = UDim2.new(0.5, 0, 0.5, 0),
-		Size = UDim2.new(0, 510, 0, 330),
+		Size = UDim2.new(0, F.WindowSize.X, 0, F.WindowSize.Y),
 		Visible = not HasIntro,
 		Active = true,
 		ClipsDescendants = false,
@@ -2136,7 +2144,7 @@ function Library:CreateWindow(config)
 		Name = "TitleHub",
 		BackgroundTransparency = 1,
 		Position = UDim2.new(0, 12, 0, 2),
-		Size = UDim2.new(0, 240, 0, 16),
+		Size = UDim2.new(1, -248, 0, 16),
 		Font = Enum.Font.FredokaOne,
 		RichText = true,
 		Text = 'Yellow Hub',
@@ -2150,7 +2158,7 @@ function Library:CreateWindow(config)
 		Name = "SubtitleHub",
 		BackgroundTransparency = 1,
 		Position = UDim2.new(0, 12, 0, 18),
-		Size = UDim2.new(0, 160, 0, 12),
+		Size = UDim2.new(1, -248, 0, 12),
 		Font = Enum.Font.Gotham,
 		RichText = true,
 		Text = string.format(
@@ -2533,29 +2541,37 @@ function Library:CreateWindow(config)
 
 		local isOpen = false
 
+		local function GetClampedSize()
+			local w = math.min(dialogW, math.max(220, Body.Size.X.Offset - 24))
+			local h = math.min(dialogH, math.max(190, Body.Size.Y.Offset - 24))
+			return w, h
+		end
+
 		local function Open()
 			isOpen = true
+			local w, h = GetClampedSize()
 			Blocker.BackgroundTransparency = 1
 			Blocker.Visible = true
 			Dialog.Visible = true
-			Dialog.Size = UDim2.new(0, dialogW * 0.7, 0, dialogH * 0.7)
+			Dialog.Size = UDim2.new(0, w * 0.7, 0, h * 0.7)
 			Dialog.BackgroundTransparency = 0.5
 			UISettings:Tween(Blocker, { BackgroundTransparency = 0.5 }, 0.24, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-			UISettings:Tween(Dialog, { Size = UDim2.new(0, dialogW, 0, dialogH), BackgroundTransparency = 0 }, 0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+			UISettings:Tween(Dialog, { Size = UDim2.new(0, w, 0, h), BackgroundTransparency = 0 }, 0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 		end
 
 		local function Close()
 			if not isOpen then return end
 			isOpen = false
+			local w, h = GetClampedSize()
 			UISettings:Tween(Blocker, { BackgroundTransparency = 1 }, 0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.In)
 			UISettings:Tween(Dialog, {
-				Size = UDim2.new(0, dialogW * 0.7, 0, dialogH * 0.7),
+				Size = UDim2.new(0, w * 0.7, 0, h * 0.7),
 				BackgroundTransparency = 0.5,
 			}, 0.2, Enum.EasingStyle.Quint, Enum.EasingDirection.In, function()
 				if not isOpen then
 					Dialog.Visible = false
 					Blocker.Visible = false
-					Dialog.Size = UDim2.new(0, dialogW, 0, dialogH)
+					Dialog.Size = UDim2.new(0, w, 0, h)
 					Dialog.BackgroundTransparency = 0
 					if onClose then onClose() end
 				end
@@ -6094,35 +6110,43 @@ function Library:CreateWindow(config)
 		local scale = (MainUIScale and MainUIScale.Scale > 0) and MainUIScale.Scale or 1
 		local px = Body.Position.X.Offset
 		local py = Body.Position.Y.Offset
-		local expSize = UDim2.new(0, 510, 0, 330)
-		local expTargetPos = UDim2.fromOffset(px + 135 * scale, py + 148 * scale)
+		local curW, curH = F.WindowSize.X, F.WindowSize.Y
+		local expSize = UDim2.new(0, curW, 0, curH)
+		local expTargetPos = UDim2.fromOffset(
+			px + ((curW - 240) * 0.5) * scale,
+			py + ((curH - 34) * 0.5) * scale
+		)
 
 		MinimizeButton.Image = "rbxassetid://92966930061759"
 		Body.ClipsDescendants = true
 
-		if TabContainer then TabContainer.Visible = true end
-		if MainContainer then MainContainer.Visible = true end
+		if F.TabContainer then F.TabContainer.Visible = true end
+		if F.MainContainer then F.MainContainer.Visible = true end
 
 		UISettings:Tween(Body, { Position = expTargetPos, Size = expSize }, 0.24, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, function()
 			Body.ClipsDescendants = false
 			if CreditsBtn then CreditsBtn.Visible = true end
 			if SettingsBtn then SettingsBtn.Visible = true end
+			if F.ResizeHandle then F.ResizeHandle.Visible = true end
 			if BodyVideo and BodyVideoHolder and BodyVideoHolder.Visible then
 				pcall(function() BodyVideo.Playing = true; BodyVideo:Play() end)
 			end
 			Minimized = false
 			F._minTween = false
+			ScheduleRefreshAllLayouts()
 		end)
 
 		task.delay(0.28, function()
 			if F._minTween then
-				if TabContainer then TabContainer.Visible = true end
-				if MainContainer then MainContainer.Visible = true end
+				if F.TabContainer then F.TabContainer.Visible = true end
+				if F.MainContainer then F.MainContainer.Visible = true end
 				if CreditsBtn then CreditsBtn.Visible = true end
 				if SettingsBtn then SettingsBtn.Visible = true end
+				if F.ResizeHandle then F.ResizeHandle.Visible = true end
 				Body.ClipsDescendants = false
 				Minimized = false
 				F._minTween = false
+				ScheduleRefreshAllLayouts()
 			end
 		end)
 	end
@@ -6140,6 +6164,7 @@ function Library:CreateWindow(config)
 
 		if CreditsBtn then CreditsBtn.Visible = false end
 		if SettingsBtn then SettingsBtn.Visible = false end
+		if F.ResizeHandle then F.ResizeHandle.Visible = false end
 
 		MinimizeButton.Image = "rbxassetid://124967485209478"
 		Body.ClipsDescendants = true
@@ -6149,20 +6174,24 @@ function Library:CreateWindow(config)
 		local scale = (MainUIScale and MainUIScale.Scale > 0) and MainUIScale.Scale or 1
 		local px = Body.Position.X.Offset
 		local py = Body.Position.Y.Offset
+		local curW, curH = F.WindowSize.X, F.WindowSize.Y
 		local minSize = UDim2.new(0, 240, 0, 34)
-		local minTargetPos = UDim2.fromOffset(px - 135 * scale, py - 148 * scale)
+		local minTargetPos = UDim2.fromOffset(
+			px - ((curW - 240) * 0.5) * scale,
+			py - ((curH - 34) * 0.5) * scale
+		)
 
 		UISettings:Tween(Body, { Position = minTargetPos, Size = minSize }, 0.22, Enum.EasingStyle.Cubic, Enum.EasingDirection.Out, function()
-			if TabContainer then TabContainer.Visible = false end
-			if MainContainer then MainContainer.Visible = false end
+			if F.TabContainer then F.TabContainer.Visible = false end
+			if F.MainContainer then F.MainContainer.Visible = false end
 			Minimized = true
 			F._minTween = false
 		end)
 
 		task.delay(0.26, function()
 			if F._minTween then
-				if TabContainer then TabContainer.Visible = false end
-				if MainContainer then MainContainer.Visible = false end
+				if F.TabContainer then F.TabContainer.Visible = false end
+				if F.MainContainer then F.MainContainer.Visible = false end
 				Minimized = true
 				F._minTween = false
 			end
@@ -6172,6 +6201,120 @@ function Library:CreateWindow(config)
 	MinimizeButton.MouseButton1Click:Connect(function()
 		if Minimized then ExpandUI() else MinimizeUI() end
 	end)
+
+	-- Bottom-right menu resize grip
+	do
+		local ResizeHandle = Creator("TextButton", {
+			Name = "ResizeHandle",
+			BackgroundTransparency = 1,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(1, 1),
+			Position = UDim2.new(1, -1, 1, -1),
+			Size = UDim2.new(0, 22, 0, 22),
+			Text = "",
+			AutoButtonColor = false,
+			ZIndex = 1010,
+		}, Body)
+		F.ResizeHandle = ResizeHandle
+
+		local gripLine1 = Creator("Frame", {
+			BackgroundColor3 = Color3.fromRGB(222, 198, 30),
+			BackgroundTransparency = 0.2,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(1, -8, 1, -8),
+			Size = UDim2.new(0, 11, 0, 2),
+			Rotation = -45,
+			ZIndex = 1011,
+			["Children"] = { Creator("UICorner", { CornerRadius = UDim.new(1, 0) }) }
+		}, ResizeHandle)
+
+		local gripLine2 = Creator("Frame", {
+			BackgroundColor3 = Color3.fromRGB(222, 198, 30),
+			BackgroundTransparency = 0.2,
+			BorderSizePixel = 0,
+			AnchorPoint = Vector2.new(0.5, 0.5),
+			Position = UDim2.new(1, -5, 1, -5),
+			Size = UDim2.new(0, 6, 0, 2),
+			Rotation = -45,
+			ZIndex = 1011,
+			["Children"] = { Creator("UICorner", { CornerRadius = UDim.new(1, 0) }) }
+		}, ResizeHandle)
+
+		local resizing = false
+		local resizeInput = nil
+		local startMouse = nil
+		local startSize = nil
+		local startCenter = nil
+
+		local function SetGripActive(active)
+			local col = active and Color3.fromRGB(245, 220, 48) or Color3.fromRGB(222, 198, 30)
+			local tr = active and 0 or 0.2
+			gripLine1.BackgroundColor3 = col
+			gripLine2.BackgroundColor3 = col
+			gripLine1.BackgroundTransparency = tr
+			gripLine2.BackgroundTransparency = tr
+		end
+
+		ResizeHandle.MouseEnter:Connect(function() SetGripActive(true) end)
+		ResizeHandle.MouseLeave:Connect(function()
+			if not resizing then SetGripActive(false) end
+		end)
+
+		ResizeHandle.InputBegan:Connect(function(input)
+			if Minimized or F._minTween or resizing then return end
+			if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				resizing = true
+				resizeInput = input
+				SetGripActive(true)
+				SnapToOffset()
+				startMouse = Vector2.new(input.Position.X, input.Position.Y)
+				startSize = Vector2.new(Body.Size.X.Offset, Body.Size.Y.Offset)
+				startCenter = Vector2.new(Body.Position.X.Offset, Body.Position.Y.Offset)
+			end
+		end)
+
+		UIS.InputChanged:Connect(function(input)
+			if not resizing or not startMouse or not startSize or not startCenter then return end
+			if input == resizeInput
+				or (resizeInput and resizeInput.UserInputType == Enum.UserInputType.MouseButton1 and input.UserInputType == Enum.UserInputType.MouseMovement)
+				or input.UserInputType == Enum.UserInputType.Touch then
+				local scale = (MainUIScale and MainUIScale.Scale > 0) and MainUIScale.Scale or 1
+				local cam = workspace.CurrentCamera
+				local vp = (cam and cam.ViewportSize) or Vector2.new(1920, 1080)
+				local maxW = math.clamp(math.floor((vp.X - 20) / scale), F.MinWindowSize.X, 920)
+				local maxH = math.clamp(math.floor((vp.Y - 20) / scale), F.MinWindowSize.Y, 680)
+
+				local dx = (input.Position.X - startMouse.X) / scale
+				local dy = (input.Position.Y - startMouse.Y) / scale
+				local newW = math.floor(math.clamp(startSize.X + dx, F.MinWindowSize.X, maxW) + 0.5)
+				local newH = math.floor(math.clamp(startSize.Y + dy, F.MinWindowSize.Y, maxH) + 0.5)
+
+				local actualDw = newW - startSize.X
+				local actualDh = newH - startSize.Y
+
+				Body.Size = UDim2.new(0, newW, 0, newH)
+				Body.Position = UDim2.fromOffset(
+					startCenter.X + (actualDw * 0.5) * scale,
+					startCenter.Y + (actualDh * 0.5) * scale
+				)
+				F.WindowSize = Vector2.new(newW, newH)
+				ScheduleRefreshAllLayouts()
+			end
+		end)
+
+		UIS.InputEnded:Connect(function(input)
+			if not resizing then return end
+			if input == resizeInput or input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+				resizing = false
+				resizeInput = nil
+				SetGripActive(false)
+				SaveSystem:Save("_opt_WindowW", F.WindowSize.X)
+				SaveSystem:Save("_opt_WindowH", F.WindowSize.Y)
+				ScheduleRefreshAllLayouts()
+			end
+		end)
+	end
 
 	local BlurOverlay = Creator("Frame", {
 		Name = "BlurOverlay",
@@ -6386,6 +6529,7 @@ function Library:CreateWindow(config)
 		Position = UDim2.new(0, 0, 0, 38),
 		ClipsDescendants = false,
 	}, Body)
+	F.TabContainer = TabContainer
 
 	SearchBarFrame = Creator("Frame", {
 		Name = "SearchBarFrame",
@@ -6560,11 +6704,44 @@ function Library:CreateWindow(config)
 	local MainContainer = Creator("Frame", {
 		BackgroundTransparency = 1,
 		BorderSizePixel = 0,
-		Size = UDim2.new(1, -20, 1, -82),
+		Size = UDim2.new(1, -20, 1, -86),
 		Position = UDim2.new(0, 10, 0, 74),
+		ClipsDescendants = true,
 	}, Body)
+	F.MainContainer = MainContainer
 
 	local Container = Creator("Folder", { Name = "Container" }, MainContainer)
+
+	function F.UpdateTabColumns(sf)
+		if not sf or not sf.Parent then return end
+		local viewW = math.floor(UnscaledLayout(MainContainer.AbsoluteSize.X))
+		if viewW < 40 then
+			viewW = math.max(100, F.WindowSize.X - 20)
+		end
+		local gap = 10
+		local allCols, visibleCols = {}, {}
+		for _, ch in ipairs(sf:GetChildren()) do
+			if ch:IsA("ScrollingFrame") and ch.Name == "SectionScroll" then
+				table.insert(allCols, ch)
+				if ch.Visible then table.insert(visibleCols, ch) end
+			end
+		end
+		local totalCols = #allCols
+		local colW = (totalCols <= 1) and viewW or math.floor((viewW - gap) / 2)
+		for _, col in ipairs(allCols) do
+			col.Size = UDim2.new(0, colW, 1, 0)
+		end
+		local visCount = #visibleCols
+		if visCount <= 2 then
+			sf.CanvasSize = UDim2.new(0, 0, 0, 0)
+			sf.CanvasPosition = Vector2.new(0, 0)
+			sf.ScrollingEnabled = false
+		else
+			local totalW = visCount * colW + (visCount - 1) * gap
+			sf.CanvasSize = UDim2.new(0, totalW, 0, 0)
+			sf.ScrollingEnabled = totalW > (viewW + 1)
+		end
+	end
 
 	SearchRegistry = {}
 	TabRegistry = {}
@@ -6683,6 +6860,8 @@ function Library:CreateWindow(config)
 		end)
 
 		SearchActiveFrame = TargetScrollFrame
+		F.UpdateTabColumns(TargetScrollFrame)
+		ScheduleRefreshAllLayouts()
 	end
 
 	function F.RefreshSectionVisibility()
@@ -6726,11 +6905,10 @@ function Library:CreateWindow(config)
 			end
 			if not already then table.insert(list, x.sectionScroll) end
 		end
-		for _, x in pairs(Columns) do
-			for _, v in ipairs(x) do
-				if v.Visible then v.Size = UDim2.new(0.5, -5, 1, 0) end
-			end
+		for sf, _ in pairs(Columns) do
+			F.UpdateTabColumns(sf)
 		end
+		ScheduleRefreshAllLayouts()
 	end
 
 	local SearchHistoryFrame = Creator("Frame", {
@@ -7095,7 +7273,9 @@ function Library:CreateWindow(config)
 				v.elementFrame.Visible = true
 				v.sectionFrame.Visible = true
 				v.sectionScroll.Visible = true
-				v.sectionScroll.Size = UDim2.new(0.5, -5, 1, 0)
+			end
+			for _, v in ipairs(TabRegistry) do
+				F.UpdateTabColumns(v.scrollFrame)
 			end
 			for _, v in ipairs(TabRegistry) do v.tabButton.Visible = true end
 			if PreSearchFrame then
@@ -7371,14 +7551,13 @@ function Library:CreateWindow(config)
 			Padding = UDim.new(0, 10)
 		}, ScrollFrame)
 
-		local function RefreshTabContentCanvas()
-			DebouncedFitScrollCanvas(ScrollFrame, ScrollLayout, "X", 4)
+		local function RefreshTabColumns()
+			F.UpdateTabColumns(ScrollFrame)
 		end
-		RegisterLayoutRefresh(function() FitScrollCanvas(ScrollFrame, ScrollLayout, "X", 4) end)
-		ScrollLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(RefreshTabContentCanvas)
-		ScrollFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(RefreshTabContentCanvas)
-		ScrollFrame.ChildAdded:Connect(RefreshTabContentCanvas)
-		ScrollFrame.ChildRemoved:Connect(RefreshTabContentCanvas)
+		RegisterLayoutRefresh(RefreshTabColumns)
+		MainContainer:GetPropertyChangedSignal("AbsoluteSize"):Connect(RefreshTabColumns)
+		ScrollFrame.ChildAdded:Connect(RefreshTabColumns)
+		ScrollFrame.ChildRemoved:Connect(RefreshTabColumns)
 
 		table.insert(TabRegistry, {
 			tabButton = Tab,
@@ -7408,9 +7587,10 @@ function Library:CreateWindow(config)
 				Name = "SectionScroll",
 				BackgroundTransparency = 1,
 				BorderSizePixel = 0,
-				Size = UDim2.new(0.5, -5, 1, 0),
-				ScrollBarThickness = 0,
-				ScrollBarImageTransparency = 1,
+				Size = UDim2.new(0, math.floor((F.WindowSize.X - 30) / 2), 1, 0),
+				ScrollBarThickness = 2,
+				ScrollBarImageColor3 = Color3.fromRGB(222, 198, 30),
+				ScrollBarImageTransparency = 0.45,
 				CanvasSize = UDim2.new(0, 0, 0, 0),
 				Active = true,
 				ClipsDescendants = true,
@@ -7421,9 +7601,9 @@ function Library:CreateWindow(config)
 				["Children"] = {
 					Creator("UIPadding", {
 						PaddingTop = UDim.new(0, 4),
-						PaddingBottom = UDim.new(0, 6),
+						PaddingBottom = UDim.new(0, 14),
 						PaddingLeft = UDim.new(0, 2),
-						PaddingRight = UDim.new(0, 2),
+						PaddingRight = UDim.new(0, 5),
 					}),
 				}
 			}, ScrollFrame)
@@ -7431,16 +7611,56 @@ function Library:CreateWindow(config)
 			local SectionLayout = Creator("UIListLayout", {
 				HorizontalAlignment = Enum.HorizontalAlignment.Center,
 				SortOrder = Enum.SortOrder.LayoutOrder,
-				Padding = UDim.new(0, 12)
+				Padding = UDim.new(0, 10)
 			}, SectionScroll)
 
 			local function RefreshSectionScrollCanvas()
-				DebouncedFitScrollCanvas(SectionScroll, SectionLayout, "Y", 4)
+				if not SectionScroll or not SectionScroll.Parent then return end
+				local sumH, count = 0, 0
+				for _, child in ipairs(SectionScroll:GetChildren()) do
+					if child:IsA("GuiObject") and child.Visible then
+						local h = child.Size.Y.Offset
+						if child.AutomaticSize == Enum.AutomaticSize.Y or child.AutomaticSize == Enum.AutomaticSize.XY or h <= 0 then
+							h = math.max(h, UnscaledLayout(child.AbsoluteSize.Y))
+						end
+						sumH = sumH + h
+						count = count + 1
+					end
+				end
+				if count > 1 then
+					sumH = sumH + (count - 1) * SectionLayout.Padding.Offset
+				end
+				local layoutH = UnscaledLayout(SectionLayout.AbsoluteContentSize.Y)
+				local contentH = math.max(sumH, layoutH) + 20
+				local viewH = UnscaledLayout(SectionScroll.AbsoluteSize.Y)
+				if viewH < 2 then
+					viewH = math.max(0, F.WindowSize.Y - 86)
+				end
+				local needsScroll = contentH > (viewH + 1)
+				SectionScroll.CanvasSize = UDim2.new(0, 0, 0, needsScroll and math.ceil(contentH) or 0)
+				SectionScroll.ScrollingEnabled = true
+				pcall(function()
+					SectionScroll.ElasticBehavior = needsScroll and Enum.ElasticBehavior.WhenScrollable or Enum.ElasticBehavior.Never
+				end)
+				if not needsScroll then
+					SectionScroll.CanvasPosition = Vector2.new(0, 0)
+				end
 			end
-			RegisterLayoutRefresh(function() FitScrollCanvas(SectionScroll, SectionLayout, "Y", 4) end)
+
+			F.UpdateTabColumns(ScrollFrame)
+			RegisterLayoutRefresh(RefreshSectionScrollCanvas)
 			SectionLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(RefreshSectionScrollCanvas)
 			SectionScroll:GetPropertyChangedSignal("AbsoluteSize"):Connect(RefreshSectionScrollCanvas)
-			SectionScroll.ChildAdded:Connect(RefreshSectionScrollCanvas)
+			SectionScroll.ChildAdded:Connect(function(ch)
+				if ch:IsA("GuiObject") then
+					ch:GetPropertyChangedSignal("Size"):Connect(RefreshSectionScrollCanvas)
+					ch:GetPropertyChangedSignal("Visible"):Connect(RefreshSectionScrollCanvas)
+					if ch.AutomaticSize ~= Enum.AutomaticSize.None then
+						ch:GetPropertyChangedSignal("AbsoluteSize"):Connect(RefreshSectionScrollCanvas)
+					end
+				end
+				RefreshSectionScrollCanvas()
+			end)
 			SectionScroll.ChildRemoved:Connect(RefreshSectionScrollCanvas)
 
 			local Menus = {}
@@ -7533,12 +7753,38 @@ function Library:CreateWindow(config)
 				RegisterThemeElement(menuDecoRight, "BackgroundColor3", "Accent")
 
 				local function SectionSize()
-					local Height = math.max(UnscaledLayout(SectionListLayout.AbsoluteContentSize.Y) + 14, 36)
-					Section.Size = UDim2.new(1, 0, 0, Height + 4)
-					InnerSection.Size = UDim2.new(1, -4, 0, Height)
+					local sumH, count = 0, 0
+					for _, child in ipairs(InnerSection:GetChildren()) do
+						if child:IsA("GuiObject") and child.Visible then
+							local h = child.Size.Y.Offset
+							if child.AutomaticSize == Enum.AutomaticSize.Y or child.AutomaticSize == Enum.AutomaticSize.XY or h <= 0 then
+								h = math.max(h, UnscaledLayout(child.AbsoluteSize.Y))
+							end
+							sumH = sumH + h
+							count = count + 1
+						end
+					end
+					if count > 1 then
+						sumH = sumH + (count - 1) * SectionListLayout.Padding.Offset
+					end
+					local layoutH = UnscaledLayout(SectionListLayout.AbsoluteContentSize.Y)
+					local Height = math.max(math.max(sumH, layoutH) + 14, 36)
+					Section.Size = UDim2.new(1, 0, 0, math.ceil(Height) + 4)
+					InnerSection.Size = UDim2.new(1, -4, 0, math.ceil(Height))
+					RefreshSectionScrollCanvas()
 				end
 				RegisterLayoutRefresh(SectionSize)
 				SectionListLayout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(SectionSize)
+				InnerSection.ChildAdded:Connect(function(ch)
+					if ch:IsA("GuiObject") then
+						ch:GetPropertyChangedSignal("Size"):Connect(SectionSize)
+						ch:GetPropertyChangedSignal("Visible"):Connect(SectionSize)
+						if ch.AutomaticSize ~= Enum.AutomaticSize.None then
+							ch:GetPropertyChangedSignal("AbsoluteSize"):Connect(SectionSize)
+						end
+					end
+					task.defer(SectionSize)
+				end)
 				SectionSize()
 
 				local function RegisterElement(elementFrame, titleText)
@@ -7665,17 +7911,17 @@ function Library:CreateWindow(config)
 							Creator("TextLabel", {
 								Name = "ButtonLabel",
 								BackgroundTransparency = 1,
-								Position = UDim2.new(0, 12, 0, 0),
-								Size = UDim2.new(1, -36, 1, 0),
+								Position = UDim2.new(0, 10, 0, 0),
+								Size = UDim2.new(1, -30, 1, 0),
 								Font = Enum.Font.GothamBold,
 								Text = Title_Button,
 								TextColor3 = Color3.fromRGB(40, 39, 35),
 								TextXAlignment = Enum.TextXAlignment.Left,
 								TextWrapped = false,
-								TextScaled = true,
+								TextScaled = false,
+								TextSize = 12,
 								TextTruncate = Enum.TextTruncate.AtEnd,
 								ZIndex = 3,
-								["Children"] = { MakeTextConstraint(15, 8) }
 							}),
 							Creator("TextLabel", {
 								Name = "Arrow",
@@ -7829,16 +8075,21 @@ function Library:CreateWindow(config)
 					end
 					-- Reflow against the actual column width, including translated text.
 					local function ReflowToggle()
-						local width = math.max(80, UnscaledLayout(InnerSection.AbsoluteSize.X) - 82)
+						local innerW = UnscaledLayout(InnerSection.AbsoluteSize.X)
+						if innerW < 40 then
+							innerW = math.floor((F.WindowSize.X - 30) / 2) - 11
+						end
+						local width = math.max(80, innerW - 82)
 						local titleHeight = math.max(18, Util.TextHeight(ToggleTitle.Text, Enum.Font.GothamBold, 12, width))
-						ToggleTitle.Size = UDim2.new(1, -66, 0, titleHeight)
 						local desc = ToggleFrame:FindFirstChild("DescLabel")
-						local height = 14 + titleHeight
+						ToggleTitle.Position = UDim2.new(0, 10, 0, desc and 7 or 8)
+						ToggleTitle.Size = UDim2.new(1, -66, 0, titleHeight)
+						local height = (desc and 14 or 16) + titleHeight
 						if desc then
 							local _, descHeight = Util.DescMetrics(desc.Text, Enum.Font.Gotham, 11, width)
-							desc.Position = UDim2.new(0, 10, 0, 10 + titleHeight)
+							desc.Position = UDim2.new(0, 10, 0, 9 + titleHeight)
 							desc.Size = UDim2.new(1, -66, 0, descHeight)
-							height = height + 3 + descHeight
+							height = height + 4 + descHeight
 						end
 						ToggleFrame.Size = UDim2.new(1, -16, 0, math.max(34, height))
 					end
@@ -8006,16 +8257,16 @@ function Library:CreateWindow(config)
 
 						local SubTitleLabel = Creator("TextLabel", {
 							BackgroundTransparency = 1,
-							Position = UDim2.new(0, 12, 0, 0),
-							Size = UDim2.new(1, -54, 1, 0),
+							Position = UDim2.new(0, 10, 0, 0),
+							Size = UDim2.new(1, -52, 1, 0),
 							Font = Enum.Font.GothamBold,
 							Text = subTitle,
 							TextColor3 = subDefault and Color3.fromRGB(40, 39, 35) or Color3.fromRGB(92, 89, 78),
 							TextXAlignment = Enum.TextXAlignment.Left,
 							TextWrapped = false,
-							TextScaled = true,
+							TextScaled = false,
+							TextSize = 11,
 							TextTruncate = Enum.TextTruncate.AtEnd,
-							["Children"] = { MakeTextConstraint(13, 8) }
 						}, SubFrame)
 
 						RegisterTranslatable(SubTitleLabel, subTitle)
@@ -8159,18 +8410,17 @@ function Library:CreateWindow(config)
 
 					local SliderTitle = Creator("TextLabel", {
 						BackgroundTransparency = 1,
-						Size = UDim2.new(1, -70, 0, 18),
-						Position = UDim2.new(0, 12, 0, 8),
+						Size = UDim2.new(1, -68, 0, 18),
+						Position = UDim2.new(0, 10, 0, 8),
 						Font = Enum.Font.GothamBold,
 						Text = slider_title,
-						TextSize = 13,
+						TextSize = 12,
 						TextColor3 = Color3.fromRGB(40, 39, 35),
 						TextXAlignment = Enum.TextXAlignment.Left,
 						TextWrapped = false,
-						TextScaled = true,
+						TextScaled = false,
 						TextTruncate = Enum.TextTruncate.AtEnd,
 						ZIndex = 3,
-						["Children"] = { MakeTextConstraint(15, 8) }
 					}, SliderFrame)
 
 					RegisterTranslatable(SliderTitle, slider_title)
@@ -8308,6 +8558,7 @@ function Library:CreateWindow(config)
 						if input.UserInputType == Enum.UserInputType.Touch or input.UserInputType == Enum.UserInputType.MouseButton1 then
 							dragging = true
 							activeDragInput = input
+							SectionScroll.ScrollingEnabled = false
 							LiveSlider(input.Position.X)
 							UISettings:Tween(GlowStroke, { Transparency = 0.35 }, 0.16, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
 							UISettings:Tween(Thumb, { Size = UDim2.new(0, 16, 0, 16) }, 0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
@@ -8329,9 +8580,11 @@ function Library:CreateWindow(config)
 						end
 					end)
 					UIS.InputEnded:Connect(function(input)
+						if not dragging then return end
 						if input == activeDragInput or input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 							dragging = false
 							activeDragInput = nil
+							SectionScroll.ScrollingEnabled = true
 							UISettings:Tween(GlowStroke, { Transparency = 0.25 }, 0.24, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
 							UISettings:Tween(Thumb, { Size = UDim2.new(0, 13, 0, 13) }, 0.22, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 							UISettings:Tween(SliderFrame, { BackgroundTransparency = 0.40 }, 0.22, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
@@ -8474,25 +8727,26 @@ function Library:CreateWindow(config)
 
 					local DropTitle = Creator("TextLabel", {
 						BackgroundTransparency = 1,
-						Position = UDim2.new(0, 12, 0, 0),
-						Size = UDim2.new(1, -112, 1, 0),
+						Position = UDim2.new(0, 10, 0, 0),
+						Size = UDim2.new(1, -116, 1, 0),
 						Font = Enum.Font.GothamBold,
 						TextColor3 = Color3.fromRGB(40, 39, 35),
 						TextXAlignment = Enum.TextXAlignment.Left,
 						Text = title,
 						TextWrapped = false,
-						TextScaled = true,
+						TextScaled = false,
+						TextSize = 12,
 						TextTruncate = Enum.TextTruncate.AtEnd,
 						ZIndex = 3,
-						["Children"] = { MakeTextConstraint(15, 8) }
 					}, DropdownFrame)
 
 					local SelectedBox = Creator("Frame", {
 						BackgroundColor3 = ThemeColor("Primary"),
 						BackgroundTransparency = 0.15,
 						BorderSizePixel = 0,
-						Position = UDim2.new(1, -94, 0.5, -11),
-						Size = UDim2.new(0, 66, 0, 22),
+						AnchorPoint = Vector2.new(1, 0.5),
+						Position = UDim2.new(1, -28, 0.5, 0),
+						Size = UDim2.new(0, 74, 0, 22),
 						ZIndex = 3,
 						["Children"] = {
 							Creator("UICorner", { CornerRadius = UDim.new(0, 5) }),
@@ -8509,17 +8763,18 @@ function Library:CreateWindow(config)
 
 					local SelectedText = Creator("TextLabel", {
 						BackgroundTransparency = 1,
-						Size = UDim2.new(1, -8, 1, 0),
-						Position = UDim2.new(0, 6, 0, 0),
+						Size = UDim2.new(1, -10, 1, 0),
+						Position = UDim2.new(0, 5, 0, 0),
 						Font = Enum.Font.GothamBold,
 						TextColor3 = Color3.fromRGB(92, 89, 78),
-						TextScaled = true,
+						TextScaled = false,
+						TextWrapped = false,
+						TextSize = 10,
 						TextTruncate = Enum.TextTruncate.AtEnd,
-						TextXAlignment = Enum.TextXAlignment.Left,
+						TextXAlignment = Enum.TextXAlignment.Center,
 						Text = multimode and FormatSelection(SelectedValues(), 2) or
 							(options[SelectedIndices[1]] or "None"),
 						ZIndex = 4,
-						["Children"] = { MakeTextConstraint(13, 10) }
 					}, SelectedBox)
 
 					local DropIcon = Creator("ImageButton", {
@@ -8529,7 +8784,16 @@ function Library:CreateWindow(config)
 						Size = UDim2.new(0, 16, 0, 16),
 						Image = "rbxassetid://95968409641902",
 						ImageColor3 = Color3.fromRGB(245, 220, 48),
-						ZIndex = 3,
+						ZIndex = 4,
+					}, DropdownFrame)
+
+					local DropHitbox = Creator("TextButton", {
+						Name = "DropHitbox",
+						BackgroundTransparency = 1,
+						Size = UDim2.new(1, 0, 1, 0),
+						Text = "",
+						AutoButtonColor = false,
+						ZIndex = 5,
 					}, DropdownFrame)
 
 					local Blocker = Creator("Frame", {
@@ -8817,17 +9081,20 @@ function Library:CreateWindow(config)
 						Blocker.BackgroundTransparency = 1
 						Blocker.Visible = true
 						UISettings:Tween(Blocker, { BackgroundTransparency = 0.45 }, 0.26, Enum.EasingStyle.Quart, Enum.EasingDirection.Out)
+						local ddW = math.min(250, math.max(200, Body.Size.X.Offset - 28))
+						local ddH = math.min(230, math.max(180, Body.Size.Y.Offset - 28))
 						UISettings:Tween(DialogBackground,
-							{ Position = UDim2.new(0.5, 0, 0.5, 0), Size = DialogFinalSize, BackgroundTransparency = 0 }, 0.30, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
+							{ Position = UDim2.new(0.5, 0, 0.5, 0), Size = UDim2.new(0, ddW, 0, ddH), BackgroundTransparency = 0 }, 0.30, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 						UISettings:Tween(DropIcon, { Rotation = 180 }, 0.26, Enum.EasingStyle.Back, Enum.EasingDirection.Out)
 						UISettings:Tween(GlowStroke, { Transparency = 0.35 }, 0.22)
 					end
 
 					DDSearchBox:GetPropertyChangedSignal("Text"):Connect(function() RefreshOptions(DDSearchBox.Text) end)
 					DropIcon.MouseButton1Click:Connect(OpenDialog)
+					DropHitbox.MouseButton1Click:Connect(OpenDialog)
 					DDCloseButton.MouseButton1Click:Connect(CloseDialog)
 					Blocker.InputBegan:Connect(function(input)
-						if input.UserInputType == Enum.UserInputType.MouseButton1 then CloseDialog() end
+						if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then CloseDialog() end
 					end)
 					callback(multimode and SelectedValues() or options[SelectedIndices[1]] or "None")
                    if locked and savekey then
@@ -8979,10 +9246,10 @@ function Library:CreateWindow(config)
 					TextXAlignment = Enum.TextXAlignment.Left,
 					Text = titleText or "Textbox",
 					TextWrapped = false,
-					TextScaled = true,
+					TextScaled = false,
+					TextSize = 12,
 					TextTruncate = Enum.TextTruncate.AtEnd,
 					ZIndex = 3,
-					["Children"] = { MakeTextConstraint(15, 8) }
 				}, TextBoxFrame)
 
 				Creator("Frame", {
@@ -9017,15 +9284,16 @@ function Library:CreateWindow(config)
 				local TextBox = Creator("TextBox", {
 					BackgroundTransparency = 1,
 					BorderSizePixel = 0,
-					Position = UDim2.new(0, 10, 0, 0),
-					Size = UDim2.new(1, -18, 1, 0),
+					Position = UDim2.new(0, 8, 0, 0),
+					Size = UDim2.new(1, -16, 1, 0),
 					Font = Enum.Font.GothamSemibold,
 					TextColor3 = Color3.fromRGB(92, 89, 78),
 					PlaceholderColor3 = Color3.fromRGB(92, 89, 78),
 					PlaceholderText = titleText or "Enter here...",
-					TextSize = 12,
+					TextSize = 11,
 					TextXAlignment = Enum.TextXAlignment.Left,
 					TextTruncate = Enum.TextTruncate.AtEnd,
+					ClipsDescendants = true,
 					Text = savedText,
 					ClearTextOnFocus = false,
 					ZIndex = 4,
@@ -9052,11 +9320,12 @@ function Library:CreateWindow(config)
 					BackgroundTransparency = 0.84,
 					BorderSizePixel = 0,
 					LayoutOrder = 1,
-					Size = UDim2.new(0, 54, 0, 20),
+					Size = UDim2.new(0, 52, 0, 20),
 					Text = "Clear",
 					TextColor3 = Color3.fromRGB(92, 89, 78),
 					Font = Enum.Font.GothamBold,
-					TextSize = 11,
+					TextSize = 10,
+					TextTruncate = Enum.TextTruncate.AtEnd,
 					AutoButtonColor = false,
 					ZIndex = 3,
 					["Children"] = {
@@ -9075,11 +9344,12 @@ function Library:CreateWindow(config)
 					BackgroundTransparency = 0.45,
 					BorderSizePixel = 0,
 					LayoutOrder = 2,
-					Size = UDim2.new(0, 60, 0, 20),
+					Size = UDim2.new(0, 58, 0, 20),
 					Text = adjustableTitle or "Confirm",
 					TextColor3 = Color3.fromRGB(92, 89, 78),
 					Font = Enum.Font.GothamBold,
-					TextSize = 11,
+					TextSize = 10,
+					TextTruncate = Enum.TextTruncate.AtEnd,
 					AutoButtonColor = false,
 					ZIndex = 3,
 					["Children"] = {
@@ -9454,16 +9724,16 @@ function Library:CreateWindow(config)
 							Creator("TextLabel", {
 								Name = "KeybindTitle",
 								BackgroundTransparency = 1,
-								Position = UDim2.new(0, 12, 0, 0),
-								Size = UDim2.new(1, -95, 1, 0),
+								Position = UDim2.new(0, 10, 0, 0),
+								Size = UDim2.new(1, -93, 1, 0),
 								Font = Enum.Font.GothamBold,
 								Text = title,
 								TextColor3 = Color3.fromRGB(40, 39, 35),
 								TextXAlignment = Enum.TextXAlignment.Left,
-								TextScaled = true,
+								TextScaled = false,
+								TextSize = 12,
 								TextTruncate = Enum.TextTruncate.AtEnd,
 								ZIndex = 3,
-								["Children"] = { MakeTextConstraint(14, 8) }
 							})
 						}
 					}, InnerSection)
@@ -9627,20 +9897,21 @@ function Library:CreateWindow(config)
 							Creator("TextLabel", {
 								Name = "ParaTitle",
 								BackgroundTransparency = 1,
-								Position = UDim2.new(0, 12, 0, 6),
-								Size = UDim2.new(1, -24, 0, 16),
+								Position = UDim2.new(0, 10, 0, 6),
+								Size = UDim2.new(1, -20, 0, 16),
 								Font = Enum.Font.GothamBold,
 								Text = title,
 								TextColor3 = Color3.fromRGB(40, 39, 35),
-								TextSize = 13,
+								TextSize = 12,
+								TextTruncate = Enum.TextTruncate.AtEnd,
 								TextXAlignment = Enum.TextXAlignment.Left,
 								ZIndex = 3,
 							}),
 							Creator("TextLabel", {
 								Name = "ParaContent",
 								BackgroundTransparency = 1,
-								Position = UDim2.new(0, 12, 0, 24),
-								Size = UDim2.new(1, -24, 0, math.max(textH, 14)),
+								Position = UDim2.new(0, 10, 0, 24),
+								Size = UDim2.new(1, -20, 0, math.max(textH, 14)),
 								Font = Enum.Font.Gotham,
 								Text = content,
 								TextColor3 = Color3.fromRGB(40, 39, 35),
@@ -9653,8 +9924,24 @@ function Library:CreateWindow(config)
 						}
 					}, InnerSection)
 
+					local paraContentLbl = ParaFrame:FindFirstChild("ParaContent")
+					local function ReflowParagraph()
+						if not paraContentLbl then return end
+						local innerW = UnscaledLayout(InnerSection.AbsoluteSize.X)
+						if innerW < 40 then
+							innerW = math.floor((F.WindowSize.X - 30) / 2) - 11
+						end
+						local width = math.max(80, innerW - 36)
+						local _, h = Util.DescMetrics(paraContentLbl.Text, Enum.Font.Gotham, 11, width)
+						paraContentLbl.Size = UDim2.new(1, -20, 0, math.max(h, 14))
+						ParaFrame.Size = UDim2.new(1, -16, 0, math.max(32 + h, 42))
+					end
+					InnerSection:GetPropertyChangedSignal("AbsoluteSize"):Connect(ReflowParagraph)
+					RegisterLayoutRefresh(ReflowParagraph)
+					ReflowParagraph()
+
 					RegisterTranslatable(ParaFrame:FindFirstChild("ParaTitle"), title)
-					RegisterTranslatable(ParaFrame:FindFirstChild("ParaContent"), content)
+					RegisterTranslatable(paraContentLbl, content)
 
 					return {
 						SetTitle = function(_, t)
@@ -9662,8 +9949,10 @@ function Library:CreateWindow(config)
 							if lbl then lbl.Text = t end
 						end,
 						SetContent = function(_, c)
-							local lbl = ParaFrame:FindFirstChild("ParaContent")
-							if lbl then lbl.Text = c end
+							if paraContentLbl then
+								paraContentLbl.Text = c
+								ReflowParagraph()
+							end
 						end,
 						Instance = ParaFrame,
 					}
@@ -9889,7 +10178,7 @@ function Library:CreateWindow(config)
 									Creator("UIListLayout", {
 										FillDirection = Enum.FillDirection.Horizontal,
 										SortOrder = Enum.SortOrder.LayoutOrder,
-										Padding = UDim.new(0, 5),
+										Padding = UDim.new(0, 4),
 									})
 								}
 							}),
@@ -9984,7 +10273,7 @@ function Library:CreateWindow(config)
 							Name = "Preset_" .. i,
 							BackgroundColor3 = col,
 							BorderSizePixel = 0,
-							Size = UDim2.new(0, 18, 0, 18),
+							Size = UDim2.new(1 / 8, -4, 0, 18),
 							Text = "",
 							AutoButtonColor = false,
 							LayoutOrder = i,
@@ -10029,6 +10318,7 @@ function Library:CreateWindow(config)
 					SVBox.InputBegan:Connect(function(input)
 						if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 							draggingSV = true
+							SectionScroll.ScrollingEnabled = false
 							UpdateSVFromInput(input)
 						end
 					end)
@@ -10045,6 +10335,7 @@ function Library:CreateWindow(config)
 					HueBar.InputBegan:Connect(function(input)
 						if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
 							draggingHue = true
+							SectionScroll.ScrollingEnabled = false
 							UpdateHueFromInput(input)
 						end
 					end)
@@ -10061,8 +10352,11 @@ function Library:CreateWindow(config)
 
 					UIS.InputEnded:Connect(function(input)
 						if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
-							draggingSV = false
-							draggingHue = false
+							if draggingSV or draggingHue then
+								draggingSV = false
+								draggingHue = false
+								SectionScroll.ScrollingEnabled = true
+							end
 						end
 					end)
 
